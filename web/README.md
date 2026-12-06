@@ -1,26 +1,33 @@
 # tvbox-web（网页版客户端）
 
 React 18 + TypeScript + Vite + pnpm，UI/逻辑复刻 Android TV App（`tvbox-tv`）。
-构建产物提交在 `../src/main/resources/static/m/`，由后端以 **/m/** 提供，线上地址：
+构建产物提交在 `../src/main/resources/static/m/`，由后端以 **/m/** 提供：
 
     https://tvbox.mikeyxu.top:8443/m/
 
-## 开发
+## 开发（在 WSL 里）
 
-本机 WSL 里 pnpm 装不了依赖（symlink 失败），所以工程要放在 Windows 盘上构建。
-当前开发副本：`C:\\Users\\Mikey\\work\\tvbox-web`（pnpm 与 node 都在 Windows 侧）。
+Node/pnpm 走 nvm 里的那套（非交互 shell 需要自己加 PATH）：
 
-    cd /mnt/c/Users/Mikey/work/tvbox-web
-    node.exe 'C:\\Users\\Mikey\\.dsh\\dsh-runtimes\\dsh-primary-runtime\\dependencies\\pnpm\\bin\\pnpm.mjs' install
-    node.exe node_modules/vite/bin/vite.js build        # 直接调 vite，别用 pnpm build（脚本里找 node 会失败）
+    export PATH="$HOME/.nvm/versions/node/v24.10.0/bin:$PATH"
+    cd /home/mikey/work/tvbox-web
+    pnpm install
+    pnpm exec tsc --noEmit -p tsconfig.json   # 类型检查
+    pnpm build                                # 产物 dist/
 
-开发时想连真数据，`vite.config.ts` 里已经配了 `server.proxy`（/api → https://tvbox.mikeyxu.top:8443）。
+联真想看数据：`vite.config.ts` 里已配 `server.proxy`（/api → https://tvbox.mikeyxu.top:8443），
+`pnpm dev` 后浏览器开 http://localhost:5173/m/ 即可。
 
 ## 发布
 
-    rsync -a --delete --exclude node_modules --exclude dist <dev>/src ./      # 同步源码
-    rm -rf ../src/main/resources/static/m && cp -r <dev>/dist ../src/main/resources/static/m
-    git add -A && git commit && git push   # 服务器 git pull + ./scripts/deploy.sh
+    cd /home/mikey/work/tvbox-web && pnpm build
+    rsync -a --delete --exclude node_modules --exclude dist \
+        ./src ./index.html ./package.json ./tsconfig.json ./vite.config.ts ./pnpm-lock.yaml \
+        /home/mikey/work/tvbox-server/web/
+    rm -rf /home/mikey/work/tvbox-server/src/main/resources/static/m
+    cp -r dist /home/mikey/work/tvbox-server/src/main/resources/static/m
+    cd /home/mikey/work/tvbox-server && git add -A && git commit -m "build(web): 网页版重新构建" && git push
+    # 服务器上：git pull --ff-only && ./scripts/deploy.sh
 
 ## 依赖的后端接口
 
@@ -28,4 +35,5 @@ React 18 + TypeScript + Vite + pnpm，UI/逻辑复刻 Android TV App（`tvbox-tv
 - `GET /api/cms?ac=detail&wd=` 搜索 / `?ids=` 详情（含 vod_play_from / vod_play_url）
 - `GET /api/cms/filters?t=<cat>` 筛选维度
 - `GET /api/cms/hot` 热搜词、`GET /api/cms/names` 片名清单（拼音首字母补全）
-- `GET /api/play/resolve?u=<base64url>` → `/api/play/hls/<token>/index.m3u8`（服务端代理 m3u8 与分片，补齐 UA/Referer）
+- `GET /api/play/resolve?u=<base64url>` → `/api/play/hls/<token>/index.m3u8`
+  （服务端代理 m3u8 与分片，补齐 UA/Referer；HTML 线路返回 502）
