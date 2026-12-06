@@ -187,3 +187,10 @@ data/app-latest.apk     # 待发布的 APK（已 gitignore，不进仓库）
 Spring Boot 4 / Spring Framework 7，全 `jakarta.*` 命名空间，Jackson 3 负责 JSON 序列化
 （`VersionResponse` 是 record，由 Jackson 3 直接输出）。
 `/api/config` 刻意返回原始字符串，避免大配置被二次序列化改动内容。
+
+## 网页版
+
+网页版客户端（React + Vite）独立成仓库：https://github.com/Mikey0517/tvbox-web 。
+它的构建产物提交在 src/main/resources/static/m/，由后端以 /m/ 提供：
+https://tvbox.mikeyxu.top:8443/m/
+更新网页版：在 tvbox-web 仓库 pnpm build，把 dist/ 覆盖到本仓库 src/main/resources/static/m/，再提交部署。
