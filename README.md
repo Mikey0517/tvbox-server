@@ -190,7 +190,21 @@ Spring Boot 4 / Spring Framework 7，全 `jakarta.*` 命名空间，Jackson 3 �
 
 ## 网页版
 
-网页版客户端（React + Vite）独立成仓库：https://github.com/Mikey0517/tvbox-web 。
-它的构建产物提交在 src/main/resources/static/m/，由后端以 /m/ 提供：
-https://tvbox.mikeyxu.top:8443/m/
-更新网页版：在 tvbox-web 仓库 pnpm build，把 dist/ 覆盖到本仓库 src/main/resources/static/m/，再提交部署。
+网页版客户端（React + Vite + hls.js）是独立仓库：https://github.com/Mikey0517/tvbox-web ，
+用 docker compose 部署成独立容器（nginx 托管静态站点），公网地址 https://tvbox.mikeyxu.top:8443/m/ 。
+
+edge 反代（~/work/nginx/conf.d/tvbox.conf）里把 /m/ 指到那个容器：
+
+    location = /m { return 302 /m/; }
+    location /m/ {
+        resolver 127.0.0.11 valid=10s ipv6=off;
+        set $web_upstream http://tvbox-web:80;
+        proxy_pass $web_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+更新网页版：在 tvbox-web 仓库构建后 docker compose up -d --build 。
+本仓库不再托管 /m/ 静态资源，只为网页版的 /api/* 提供数据与播放代理。
