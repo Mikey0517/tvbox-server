@@ -74,7 +74,12 @@ public class PlayProxyController {
         String base = baseOf(url);
         String text = fetchText(url);
         if (!text.startsWith("#EXTM3U")) {
-            // 不是 m3u8（比如某些源直接给 mp4）：交给分片通道原样转发
+            // 有些源的这个线路给的是 HTML 播放页（不是 m3u8），包一层只会让浏览器一直转圈，
+            // 直接告诉前端「这线路不通，换一条」
+            if (text.contains("<html") || text.contains("<!DOCTYPE") || text.contains("<HTML")) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "该线路返回的是网页不是播放流，换一条线路试试");
+            }
+            // 其它情况（比如直接给 mp4）：伪装成单流播放列表，让播放器直接拉
             return text(textOf("#EXTM3U\n#EXT-X-STREAM-INF:BANDWIDTH=1\n" + proxyUrl(token, base, url)));
         }
         return text(rewrite(text, token, base));

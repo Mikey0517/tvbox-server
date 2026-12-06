@@ -75,8 +75,28 @@ public class CmsCompatController {
     /** 网页版的筛选维度（地区/年代/排序），按一级分类给。 */
     @GetMapping("/filters")
     public Map<String, Object> filters(@RequestParam(value = "t", required = false) String t) {
+        // 配置里给 App 的格式是 {key,name,value:[{v,n}]}；网页版用更直白的 {key,name,values:[{name,value}]}
+        List<Map<String, Object>> groups = new ArrayList<>();
+        for (Map<String, Object> group : config.filtersFor(t)) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("key", group.get("key"));
+            item.put("name", group.get("name"));
+            List<Map<String, Object>> values = new ArrayList<>();
+            Object raw = group.get("value");
+            if (raw instanceof List<?> list) {
+                for (Object o : list) {
+                    if (!(o instanceof Map<?, ?> m)) continue;
+                    Map<String, Object> v = new LinkedHashMap<>();
+                    v.put("name", m.get("n"));
+                    v.put("value", m.get("v"));
+                    values.add(v);
+                }
+            }
+            item.put("values", values);
+            groups.add(item);
+        }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("filters", config.filtersFor(t));
+        body.put("filters", groups);
         return body;
     }
 
