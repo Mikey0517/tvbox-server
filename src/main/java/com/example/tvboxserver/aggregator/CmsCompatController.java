@@ -23,11 +23,14 @@ public class CmsCompatController {
     private final AggregatorProperties props;
     private final AggregatorRepo repo;
     private final CrawlService crawl;
+    private final ConfigService config;
 
-    public CmsCompatController(AggregatorProperties props, AggregatorRepo repo, CrawlService crawl) {
+    public CmsCompatController(AggregatorProperties props, AggregatorRepo repo, CrawlService crawl,
+                               ConfigService config) {
         this.props = props;
         this.repo = repo;
         this.crawl = crawl;
+        this.config = config;
     }
 
     @GetMapping({"", "/"})
@@ -66,6 +69,14 @@ public class CmsCompatController {
         }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("words", words);
+        return body;
+    }
+
+    /** 网页版的筛选维度（地区/年代/排序），按一级分类给。 */
+    @GetMapping("/filters")
+    public Map<String, Object> filters(@RequestParam(value = "t", required = false) String t) {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("filters", config.filtersFor(t));
         return body;
     }
 

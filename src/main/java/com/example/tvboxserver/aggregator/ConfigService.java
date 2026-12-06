@@ -145,6 +145,14 @@ public class ConfigService {
         "2026", "2025", "2024", "2023", "2022", "2021", "2020", "2019", "2018"
     );
 
+    /** 某个一级分类的筛选维度（网页版 /api/cms/filters 用）。 */
+    @SuppressWarnings("unchecked")
+    public List<Map<String, Object>> filtersFor(String category) {
+        if (category == null || category.isBlank()) return List.of();
+        Object groups = filters().get(category);
+        return groups instanceof List ? (List<Map<String, Object>>) groups : List.of();
+    }
+
     private Map<String, Object> filters() {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Map<String, Object> c : repo.categories()) {
