@@ -92,14 +92,22 @@ function SearchInputView({ hot, history, onSubmitted }: InputViewProps): JSX.Ele
   const suggestions = useMemo(() => {
     if (!keyword) return [];
     const lower = keyword.toLowerCase();
-    const pool = [...initialHits, ...history, ...hot];
-    const seen = new Set<string>();
+    const seen = new Set<string>([keyword]);
     const result: string[] = [];
-    for (const word of pool) {
+    // 拼音首字母命中的片名原样保留（"猫和老鼠" 里并没有 mhls 这几个字母）
+    for (const word of initialHits) {
       if (result.length >= 12) break;
-      if (!word || word === keyword || seen.has(word)) continue;
+      if (!word || seen.has(word)) continue;
       seen.add(word);
-      if (word.toLowerCase().includes(lower)) result.push(word);
+      result.push(word);
+    }
+    // 历史 / 热搜里再按字面包含筛一遍
+    for (const word of [...history, ...hot]) {
+      if (result.length >= 12) break;
+      if (!word || seen.has(word)) continue;
+      if (!word.toLowerCase().includes(lower)) continue;
+      seen.add(word);
+      result.push(word);
     }
     return result;
   }, [keyword, initialHits, history, hot]);

@@ -109,16 +109,21 @@ export function navigate(hash: string): void {
 }
 
 /**
- * 返回上一页；栈空了就回 fallback。
- * 播放页直接刷新进来时没有栈，用 fallback 兜底回详情页。
+ * 返回上一页。
+ * 有栈就走浏览器的 history.back()：页面内的「返回」和浏览器返回键走同一条历史，
+ * 不会出现「退一步后浏览器返回又回到刚退出的页面」。
+ * 栈空（直接打开播放页/详情页）就用 fallback 替换当前历史，避免死循环。
  */
 export function goBack(fallback: string): void {
-  const previous = backStack.pop();
-  const target = previous ?? fallback;
-  if (target === hashOf(current)) return;
-  selfTarget = target;
-  window.location.hash = target;
-  current = parseHash(target);
+  const previous = backStack[backStack.length - 1];
+  if (previous) {
+    window.history.back();
+    return;
+  }
+  const target = parseHash(fallback);
+  selfTarget = null;
+  window.history.replaceState(null, '', fallback);
+  current = target;
   emit();
 }
 

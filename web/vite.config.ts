@@ -6,6 +6,11 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: '/m/',
   plugins: [react()],
+  // pinyin-pro / hls.js 都是按需动态加载的：dev 下预打包，避免首次用到时
+  // Vite 重新优化依赖导致整页刷新（搜索页会丢输入）。
+  optimizeDeps: {
+    include: ['pinyin-pro', 'hls.js'],
+  },
   server: {
     proxy: {
       '/api': {

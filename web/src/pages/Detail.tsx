@@ -3,7 +3,7 @@ import { fetchDetail, fetchSearch, resolvePlayUrl } from '../api';
 import { Chip } from '../components/Chip';
 import { attachHls } from '../hls';
 import { detailHash, goBack, navigate, playHash } from '../router';
-import { isFavorite, readProgress, toggleFavorite } from '../store';
+import { isFavorite, readProgress, saveProgress, toggleFavorite } from '../store';
 import { showToast } from '../toast';
 import type { PlayLine, VodDetail } from '../types';
 
@@ -171,6 +171,16 @@ export function Detail({ id }: { id: string }): JSX.Element {
     if (detail.lines.length === 0) {
       showToast('该线路暂不可播，换一条线路试试');
       return;
+    }
+    // 预览已经播到哪儿，全屏就从哪儿接着播（和 App 一致）
+    const video = videoRef.current;
+    if (video && video.currentTime > 5) {
+      saveProgress(
+        detail.name,
+        episodeIndex,
+        video.currentTime,
+        Number.isFinite(video.duration) ? video.duration : 0,
+      );
     }
     navigate(playHash(detail.id, lineIndex, episodeIndex));
   }, [detail, lineIndex, episodeIndex]);
