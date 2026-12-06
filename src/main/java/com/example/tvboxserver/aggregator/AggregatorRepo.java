@@ -69,20 +69,32 @@ public class AggregatorRepo {
         }
     }
 
+    /**
+     * 内容安全：源站有一堆「伦理片 / 福利片 / 三级片」分类，首页混排里会直接冒出来。
+     * 只按分类名过滤（按片名过滤会误伤正常片子），列表、搜索、热搜、片名索引都加上，
+     * App 和网页版走同一条路径，一起生效。
+     */
+    private static final String SAFE = " and (typ is null or ("
+        + "typ not like '%伦理%' and typ not like '%情色%' and typ not like '%三级%'"
+        + " and typ not like '%福利%' and typ not like '%写真%' and typ not like '%成人%'"
+        + " and typ not like '%色情%' and typ not like '%自拍%' and typ not like '%偷拍%'"
+        + " and typ not like '%淫%' and typ not like '%另类%'))";
+
     public long countInCategory(String cat) {
         if (cat == null || cat.isBlank()) return countAll();
-        Long n = jdbc.queryForObject("select count(*) from vod where cat = ?", Long.class, cat);
+        Long n = jdbc.queryForObject(
+            "select count(*) from vod where cat = ?" + SAFE, Long.class, cat);
         return n == null ? 0 : n;
     }
 
     public long countAll() {
-        Long n = jdbc.queryForObject("select count(*) from vod", Long.class);
+        Long n = jdbc.queryForObject("select count(*) from vod where 1=1" + SAFE, Long.class);
         return n == null ? 0 : n;
     }
 
     public List<Map<String, Object>> page(String cat, int offset, int limit, Map<String, String> filters) {
         StringBuilder sql = new StringBuilder(
-            "select sid, vid, name, pic, remarks, yr, area, typ from vod where 1=1"
+            "select sid, vid, name, pic, remarks, yr, area, typ from vod where 1=1" + SAFE
         );
         List<Object> args = new ArrayList<>();
         if (cat != null && !cat.isBlank()) {
@@ -164,7 +176,7 @@ public class AggregatorRepo {
     /** 全部片名（去重，按最近入库排）：给 App 做拼音首字母索引 / 补全用。 */
     public List<String> names(int limit) {
         return jdbc.queryForList(
-            "select name from vod where name is not null and name <> '' group by name order by max(upd) desc limit ?",
+            "select name from vod where name is not null and name <> ''" + SAFE + " group by name order by max(upd) desc limit ?",
             String.class, limit
         );
     }
@@ -172,8 +184,8 @@ public class AggregatorRepo {
     public List<Map<String, Object>> search(String keyword, int limit) {
         // 名字完全命中 > 以关键字开头 > 其它包含关键字，同档按入库时间倒序
         return jdbc.queryForList(
-            "select sid, vid, name, pic, remarks, yr, area, typ from vod where name like ? " +
-                "order by case when name = ? then 0 when name like ? then 1 else 2 end, upd desc limit ?",
+            "select sid, vid, name, pic, remarks, yr, area, typ from vod where name like ?" + SAFE +
+                " order by case when name = ? then 0 when name like ? then 1 else 2 end, upd desc limit ?",
             "%" + keyword + "%", keyword, keyword + "%", limit
         );
     }
