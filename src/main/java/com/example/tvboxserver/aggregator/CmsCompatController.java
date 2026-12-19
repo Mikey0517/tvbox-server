@@ -42,7 +42,9 @@ public class CmsCompatController {
         @RequestParam(value = "wd", required = false) String wd,
         @RequestParam(value = "year", required = false) String year,
         @RequestParam(value = "area", required = false) String area,
-        @RequestParam(value = "by", required = false) String by
+        @RequestParam(value = "by", required = false) String by,
+        // 隐藏模式：只有输入了 6 位 PIN 的客户端才会带这个参数，不做内容过滤（默认仍然过滤成人分类）
+        @RequestParam(value = "adult", defaultValue = "0") String adult
     ) {
         if (!props.enabled()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "聚合层未启用（tvbox.aggregator.enabled）");
@@ -50,8 +52,8 @@ public class CmsCompatController {
         return switch (ac) {
             // wd 优先：TVBox 系 App 的搜索有的走 ac=detail&wd=，有的走 ac=videolist&wd=，
             // 以前这里只认 detail，videolist+wd 会被当成普通列表，结果就是「搜什么都是最新一页」
-            case "list", "videolist" -> notBlank(wd) ? detail(null, wd) : list(ac, t, pg, year, area, by);
-            case "detail" -> detail(ids, wd);
+            case "list", "videolist" -> notBlank(wd) ? detail(null, wd, adult) : list(ac, t, pg, year, area, by, adult);
+            case "detail" -> detail(ids, wd, adult);
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不支持的 ac=" + ac);
         };
     }
@@ -118,7 +120,8 @@ public class CmsCompatController {
         return body;
     }
 
-    private Map<String, Object> list(String ac, String t, int pg, String year, String area, String by) {
+    private Map<String, Object> list(String ac, String t, int pg, String year, String area, String by, String adult) {
+        boolean adultOn = "1".equals(adult);
         int page = Math.max(1, Math.min(pg, 200));
         int size = props.pageSize();
         Map<String, String> filters = new LinkedHashMap<>();
@@ -128,26 +131,26 @@ public class CmsCompatController {
 
         // 首页（不传 t）：每个分类各预热一页，然后按入库时间倒序混排
         if (t == null || t.isBlank()) {
-            if (repo.countAll() == 0) {
+            if (repo.countAll(adultOn) == 0) {
                 for (Map<String, Object> c : repo.categories()) {
                     String k = String.valueOf(c.get("K"));
                     crawl.syncList(k, 1, filters);
                 }
             }
-        } else if (repo.countInCategory(t) == 0) {
+        } else if (repo.countInCategory(t, adultOn) == 0) {
             // 库里没这个分类（或这一页没数据）就先抓一页进来，抓不到就返回空列表而不是 500
             crawl.syncList(t, page, filters);
         }
-        List<Map<String, Object>> rows = repo.page(t, (page - 1) * size, size, filters);
+        List<Map<String, Object>> rows = repo.page(t, (page - 1) * size, size, filters, adultOn);
         if (rows.isEmpty() && page <= 2) {
             crawl.syncList(t, page, filters);
-            rows = repo.page(t, (page - 1) * size, size, filters);
+            rows = repo.page(t, (page - 1) * size, size, filters, adultOn);
         }
 
         List<Map<String, Object>> items = new ArrayList<>(rows.size());
         for (Map<String, Object> r : rows) items.add(toItem(r));
 
-        long total = (t == null || t.isBlank()) ? repo.countAll() : repo.countInCategory(t);
+        long total = (t == null || t.isBlank()) ? repo.countAll(adultOn) : repo.countInCategory(t, adultOn);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("code", 1);
         body.put("msg", "数据列表");
@@ -161,7 +164,8 @@ public class CmsCompatController {
         return body;
     }
 
-    private Map<String, Object> detail(String ids, String wd) {
+    private Map<String, Object> detail(String ids, String wd, String adult) {
+        boolean adultOn = "1".equals(adult);
         List<Map<String, Object>> items = new ArrayList<>();
         if (notBlank(ids)) {
             for (String raw : ids.split(",")) {
@@ -180,11 +184,11 @@ public class CmsCompatController {
             }
         } else if (notBlank(wd)) {
             // 库里已经有足够命中就直接返回（搜索要快）；命中太少才去源站抓一轮补齐
-            if (repo.search(wd, 8).size() < 8) {
+            if (repo.search(wd, 8, adultOn).size() < 8) {
                 crawl.syncSearch(wd);
             }
             java.util.Set<String> seen = new java.util.HashSet<>();
-            for (Map<String, Object> r : repo.search(wd, 40)) {
+            for (Map<String, Object> r : repo.search(wd, 40, adultOn)) {
                 String key = (str(r.get("NAME")) + "|" + str(r.get("YR"))).toLowerCase().replace(" ", "");
                 if (!seen.add(key)) continue;   // 同名同年：跨源只保留一条
                 items.add(toItem(r));
