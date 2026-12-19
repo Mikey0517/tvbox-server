@@ -243,10 +243,24 @@ public class AggregatorRepo {
     }
 
     public List<String> distinctYears(String cat) {
-        return jdbc.queryForList(
-            "select yr from vod where cat = ? and yr is not null and yr <> '' group by yr order by yr desc limit 12",
+        // 源站偶尔把「悬疑 / 恐怖」之类的分类写进 yr 列，这里只认 4 位数字年份，免得年代筛选混进脏值
+        List<String> raw = jdbc.queryForList(
+            "select yr from vod where cat = ? and yr is not null and yr <> '' group by yr order by yr desc limit 60",
             String.class, cat
         );
+        List<String> years = new ArrayList<>();
+        for (String y : raw) {
+            if (y != null && y.matches("[0-9]{4}")) years.add(y);
+            if (years.size() >= 12) break;
+        }
+        return years;
+    }
+
+    /** 「类型」筛选用：某片种在该分类下的条数（分页总数要用它，不能拿整个分类的总数）。 */
+    public long countType(String typ, boolean includeAdult) {
+        Long n = jdbc.queryForObject(
+            "select count(*) from vod where typ = ?" + safe(includeAdult), Long.class, typ);
+        return n == null ? 0 : n;
     }
 
     public List<String> distinctAreas(String cat) {

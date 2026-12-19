@@ -155,7 +155,11 @@ public class CmsCompatController {
         List<Map<String, Object>> items = new ArrayList<>(rows.size());
         for (Map<String, Object> r : rows) items.add(toItem(r));
 
-        long total = (t == null || t.isBlank()) ? repo.countAll(adultOn) : repo.countInCategory(t, adultOn);
+        // 选了「类型」筛选（或隐藏模式下选的成人类型）：总数按片种算
+        String typeFilter = filters.get("type");
+        long total = (typeFilter != null && !typeFilter.isBlank())
+            ? repo.countType(typeFilter, adultOn)
+            : (t == null || t.isBlank()) ? repo.countAll(adultOn) : repo.countInCategory(t, adultOn);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("code", 1);
         body.put("msg", "数据列表");
