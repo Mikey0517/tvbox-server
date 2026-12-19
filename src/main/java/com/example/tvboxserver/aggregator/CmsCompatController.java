@@ -43,6 +43,7 @@ public class CmsCompatController {
         @RequestParam(value = "year", required = false) String year,
         @RequestParam(value = "area", required = false) String area,
         @RequestParam(value = "by", required = false) String by,
+        @RequestParam(value = "type", required = false) String type,
         // 隐藏模式：只有输入了 6 位 PIN 的客户端才会带这个参数，不做内容过滤（默认仍然过滤成人分类）
         @RequestParam(value = "adult", defaultValue = "0") String adult
     ) {
@@ -52,7 +53,7 @@ public class CmsCompatController {
         return switch (ac) {
             // wd 优先：TVBox 系 App 的搜索有的走 ac=detail&wd=，有的走 ac=videolist&wd=，
             // 以前这里只认 detail，videolist+wd 会被当成普通列表，结果就是「搜什么都是最新一页」
-            case "list", "videolist" -> notBlank(wd) ? detail(null, wd, adult) : list(ac, t, pg, year, area, by, adult);
+            case "list", "videolist" -> notBlank(wd) ? detail(null, wd, adult) : list(ac, t, pg, year, area, by, type, adult);
             case "detail" -> detail(ids, wd, adult);
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "不支持的 ac=" + ac);
         };
@@ -120,7 +121,8 @@ public class CmsCompatController {
         return body;
     }
 
-    private Map<String, Object> list(String ac, String t, int pg, String year, String area, String by, String adult) {
+    private Map<String, Object> list(String ac, String t, int pg, String year, String area, String by,
+                                    String type, String adult) {
         boolean adultOn = "1".equals(adult);
         int page = Math.max(1, Math.min(pg, 200));
         int size = props.pageSize();
@@ -128,6 +130,7 @@ public class CmsCompatController {
         if (notBlank(year)) filters.put("year", year);
         if (notBlank(area)) filters.put("area", area);
         if (notBlank(by)) filters.put("by", by);
+        if (notBlank(type)) filters.put("type", type);
         // 隐藏模式：分类条里会多出「伦理片」这类成人类型，选中它时按 typ 过滤而不是按一级分类
         if (adultOn && t != null && repo.adultTypes().contains(t)) {
             filters.put("type", t);
