@@ -128,6 +128,11 @@ public class CmsCompatController {
         if (notBlank(year)) filters.put("year", year);
         if (notBlank(area)) filters.put("area", area);
         if (notBlank(by)) filters.put("by", by);
+        // 隐藏模式：分类条里会多出「伦理片」这类成人类型，选中它时按 typ 过滤而不是按一级分类
+        if (adultOn && t != null && repo.adultTypes().contains(t)) {
+            filters.put("type", t);
+            t = null;
+        }
 
         // 首页（不传 t）：每个分类各预热一页，然后按入库时间倒序混排
         if (t == null || t.isBlank()) {
@@ -155,7 +160,7 @@ public class CmsCompatController {
         body.put("code", 1);
         body.put("msg", "数据列表");
         // class 两个入口都要给：App 走的是 ac=videolist 取首页，少给就没有分类 chip
-        body.put("class", categories());
+        body.put("class", categories(adultOn));
         body.put("list", items);
         body.put("page", page);
         body.put("pagecount", Math.max(1, (int) Math.ceil(total / (double) size)));
@@ -212,12 +217,25 @@ public class CmsCompatController {
     }
 
     private List<Map<String, Object>> categories() {
+        return categories(false);
+    }
+
+    /** adultOn=true 时把成人类型（伦理片 …）也当成分类挂到分类条上，只有隐藏模式会走到。 */
+    private List<Map<String, Object>> categories(boolean adultOn) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (Map<String, Object> c : repo.categories()) {
             Map<String, Object> item = new LinkedHashMap<>();
             item.put("type_id", c.get("K"));
             item.put("type_name", c.get("NAME"));
             out.add(item);
+        }
+        if (adultOn) {
+            for (String typ : repo.adultTypes()) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("type_id", typ);
+                item.put("type_name", typ);
+                out.add(item);
+            }
         }
         return out;
     }

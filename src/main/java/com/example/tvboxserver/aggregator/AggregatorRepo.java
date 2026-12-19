@@ -105,6 +105,28 @@ public class AggregatorRepo {
         return n == null ? 0 : n;
     }
 
+    private static final String ADULT_LIKE = "(typ like '%伦理%' or typ like '%情色%' or typ like '%三级%'"
+        + " or typ like '%福利%' or typ like '%写真%' or typ like '%成人%' or typ like '%色情%'"
+        + " or typ like '%自拍%' or typ like '%偷拍%' or typ like '%淫%' or typ like '%另类%')";
+
+    /** 成人类型（伦理片 / 福利片 …）：只有隐藏模式才需要，正常模式不出现在任何列表里。 */
+    public List<String> adultTypes() {
+        return jdbc.queryForList(
+            "select typ from vod where typ is not null and typ <> '' and " + ADULT_LIKE +
+                " group by typ order by count(*) desc limit 12",
+            String.class
+        );
+    }
+
+    /** 某个一级分类下的「类型」筛选项（片种），按数量倒序，成人类型不算。 */
+    public List<String> distinctTypes(String cat) {
+        return jdbc.queryForList(
+            "select typ from vod where cat = ? and typ is not null and typ <> ''" + SAFE +
+                " group by typ order by count(*) desc limit 24",
+            String.class, cat
+        );
+    }
+
     public List<Map<String, Object>> page(String cat, int offset, int limit, Map<String, String> filters) {
         return page(cat, offset, limit, filters, false);
     }
@@ -127,6 +149,10 @@ public class AggregatorRepo {
             if (notBlank(filters.get("year"))) {
                 sql.append(" and yr = ?");
                 args.add(filters.get("year"));
+            }
+            if (notBlank(filters.get("type"))) {
+                sql.append(" and typ = ?");
+                args.add(filters.get("type"));
             }
         }
         String by = filters == null ? "" : String.valueOf(filters.getOrDefault("by", ""));

@@ -158,6 +158,11 @@ public class ConfigService {
         for (Map<String, Object> c : repo.categories()) {
             String key = String.valueOf(c.get("K"));
             List<Map<String, Object>> groups = new ArrayList<>();
+            // 类型（片种）：动作片 / 喜剧片 / 恐怖片 …（成人类型永远不进这里）
+            List<String> types = repo.distinctTypes(key);
+            if (!types.isEmpty()) {
+                groups.add(group("type", "类型", types));
+            }
             // 库里还没有数据时给一份兜底值，保证每个分类都能看到筛选行
             List<String> areas = repo.distinctAreas(key);
             if (areas.isEmpty()) {
